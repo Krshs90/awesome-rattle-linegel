@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+title: "Awesome Rattle: Curated Resources for Anthropic Rattle & AnTT Formal Verification"
+message: "If you reference this curated index in research or documentation, please cite it using this metadata."
+type: dataset
+authors:
+  - family-names: Popov
+    given-names: Evgenii
+    alias: linegel
+repository-code: "https://github.com/linegel/awesome-rattle"
+url: "https://linegel.github.io/awesome-rattle/"
+license: CC0-1.0
+abstract: >-
+  Curated index of official documentation, compiler subsystems, formally verified
+  x86-64 demonstrations, AI coding agent skills, security audits, and type-theory
+  papers for Anthropic Rattle (anthropics/rattle) — Anthropic's Rust-like,
+  dependently-typed systems programming language and AnTT Cartesian cubical proof
+  assistant.
+keywords:
+  - anthropic-rattle
+  - rattle-language
+  - antt
+  - formal-verification
+  - dependent-types
+  - cartesian-cubical-type-theory
+  - proof-assistant
+  - systems-programming
+  - x86-64
+  - verified-compiler
+  - rustbelt
+  - separation-logic
+  - lean4
+  - ai-coding-agents
+  - awesome-list
