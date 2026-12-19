@@ -1,14 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..');
 const DIST_DIR = resolve(ROOT_DIR, 'dist');
+const ASSETS_DIR = resolve(ROOT_DIR, 'assets');
 const README_PATH = resolve(ROOT_DIR, 'README.md');
-const BANNER_SVG_PATH = resolve(SCRIPT_DIR, 'og-banner.svg');
-const OG_PNG_PATH = resolve(DIST_DIR, 'og-image.png');
 
 const SITE_URL = 'https://linegel.github.io/awesome-rattle/';
 const REPO_URL = 'https://github.com/linegel/awesome-rattle';
@@ -16,6 +15,16 @@ const UPSTREAM_URL = 'https://github.com/anthropics/rattle';
 const PAGE_TITLE = 'Awesome Rattle — Anthropic Rattle Language & AnTT Resources';
 const PAGE_DESCRIPTION =
   "Curated resources, docs, examples, and research for Anthropic's Rattle programming language, AnTT cubical proof assistant, and verified x86-64 model.";
+
+const STATIC_ASSETS = [
+  ['hero-banner.jpg', 'hero-banner.jpg'],
+  ['social-preview.jpg', 'og-image.jpg'],
+  ['icon-192.png', 'icon-192.png'],
+  ['apple-touch-icon.png', 'apple-touch-icon.png'],
+  ['favicon-48.png', 'favicon-48.png'],
+  ['favicon-32.png', 'favicon-32.png'],
+  ['favicon-16.png', 'favicon-16.png'],
+];
 
 /**
  * Escapes HTML special characters for safe interpolation inside HTML text and attributes.
@@ -41,7 +50,7 @@ function slugify(heading) {
     .toLowerCase()
     .trim()
     .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-');
+    .replace(/\s/g, '-');
 }
 
 /**
@@ -240,6 +249,7 @@ function buildJsonLd(sections, lastMod, faqs) {
         url: SITE_URL,
         name: PAGE_TITLE,
         description: PAGE_DESCRIPTION,
+        image: `${SITE_URL}og-image.jpg`,
         inLanguage: 'en',
         datePublished: '2026-12-19',
         dateModified: lastMod,
@@ -287,20 +297,19 @@ function buildJsonLd(sections, lastMod, faqs) {
 
 /**
  * Generates the static SEO/GEO-optimized HTML document from parsed README sections.
- * Guarantees every div, span, and section tag includes a unique class identifier.
+ * Guarantees every div, span, and section tag includes a globally unique class identifier.
  * @param {{ summary: string, note: string, sections: Array<{ title: string, slug: string, items: Array<{ name: string, url: string, description: string }> }> }} parsed
  * @param {string} lastMod
  * @returns {string}
  */
 function buildHtml(parsed, lastMod) {
   const faqs = getFaqItems();
-  const totalResources = parsed.sections.reduce((acc, s) => acc + s.items.length, 0);
   const jsonLd = buildJsonLd(parsed.sections, lastMod, faqs);
 
   const navLinksHtml = parsed.sections
     .map(
-      (section, index) =>
-        `<a class="nav-pill" href="#${escapeHtml(section.slug)}">${escapeHtml(section.title)} <span class="nav-count nav-count-${index + 1}">${section.items.length}</span></a>`
+      (section) =>
+        `<a class="nav-tab" href="#${escapeHtml(section.slug)}">${escapeHtml(section.title)}</a>`
     )
     .join('\n          ');
 
@@ -315,13 +324,13 @@ function buildHtml(parsed, lastMod) {
             `${item.name} ${item.description} ${section.title} ${domain}`.toLowerCase()
           );
           return `            <li class="resource-item" data-search="${searchBlob}">
-              <div class="resource-card resource-card-${itemCounter}">
+              <article class="resource-card">
                 <div class="resource-top resource-top-${itemCounter}">
                   <a class="resource-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.name)}</a>
                   <span class="resource-domain resource-domain-${itemCounter}">${escapeHtml(domain)}</span>
                 </div>
                 <p class="resource-desc">${renderInlineCode(item.description)}</p>
-              </div>
+              </article>
             </li>`;
         })
         .join('\n');
@@ -329,7 +338,6 @@ function buildHtml(parsed, lastMod) {
       return `        <section class="category-section category-section-${escapeHtml(section.slug)}" id="${escapeHtml(section.slug)}" aria-labelledby="heading-${escapeHtml(section.slug)}">
           <div class="section-header section-header-${escapeHtml(section.slug)}">
             <h2 id="heading-${escapeHtml(section.slug)}">${escapeHtml(section.title)}</h2>
-            <span class="section-badge section-badge-${escapeHtml(section.slug)}">${section.items.length} links</span>
           </div>
           <ul class="resource-grid">
 ${cardsHtml}
@@ -340,10 +348,9 @@ ${cardsHtml}
 
   const faqHtml = faqs
     .map(
-      (entry, index) => `          <article class="faq-card">
+      (entry) => `          <article class="faq-card">
             <h3 class="faq-question">${escapeHtml(entry.question)}</h3>
             <p class="faq-answer">${escapeHtml(entry.answer)}</p>
-            <span class="faq-index faq-index-${index + 1}" aria-hidden="true">0${index + 1}</span>
           </article>`
     )
     .join('\n');
@@ -353,11 +360,18 @@ ${cardsHtml}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>${escapeHtml(PAGE_TITLE)}</title>
   <meta name="description" content="${escapeHtml(PAGE_DESCRIPTION)}">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <link rel="canonical" href="${SITE_URL}">
   <link rel="alternate" type="text/markdown" href="${SITE_URL}llms.txt" title="Awesome Rattle LLM Index">
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Awesome Rattle">
@@ -365,17 +379,17 @@ ${cardsHtml}
   <meta property="og:url" content="${SITE_URL}">
   <meta property="og:title" content="${escapeHtml(PAGE_TITLE)}">
   <meta property="og:description" content="Curated docs, formal verification demos, agent skills, benchmarks, and papers for Anthropic's Rattle dependently-typed systems language and AnTT proof assistant.">
-  <meta property="og:image" content="${SITE_URL}og-image.png">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Awesome Rattle — Curated resources for Anthropic's Rattle programming language and AnTT proof assistant">
+  <meta property="og:image" content="${SITE_URL}og-image.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Awesome Rattle architectural gouache illustration showing an automaton ant seating a Cartesian proof cube">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(PAGE_TITLE)}">
   <meta name="twitter:description" content="Curated docs, formal verification demos, benchmarks, and agent skills for Anthropic's Rattle programming language and AnTT cubical proof assistant.">
-  <meta name="twitter:image" content="${SITE_URL}og-image.png">
-  <meta name="twitter:image:alt" content="Awesome Rattle — Curated resources for Anthropic's Rattle programming language and AnTT proof assistant">
+  <meta name="twitter:image" content="${SITE_URL}og-image.jpg">
+  <meta name="twitter:image:alt" content="Awesome Rattle architectural gouache illustration showing an automaton ant seating a Cartesian proof cube">
 
   <script type="application/ld+json">
 ${jsonLd}
@@ -384,79 +398,138 @@ ${jsonLd}
   <style>
     :root {
       color-scheme: light dark;
-      --bg: light-dark(#f8fafc, #0b1020);
-      --surface: light-dark(#ffffff, #111936);
-      --surface-alt: light-dark(#f1f5f9, #0f172a);
-      --border: light-dark(#cbd5e1, #26334d);
-      --text: light-dark(#0f172a, #f1f5f9);
-      --muted: light-dark(#475569, #94a3b8);
-      --accent: light-dark(#c2410c, #fb923c);
-      --accent-soft: light-dark(#fff7ed, #2a1912);
-      --link: light-dark(#0369a1, #38bdf8);
+      --bg: light-dark(oklch(0.955 0.018 82), oklch(0.165 0.018 254));
+      --surface: light-dark(oklch(0.985 0.01 82), oklch(0.205 0.02 254));
+      --surface-recessed: light-dark(oklch(0.925 0.022 82), oklch(0.145 0.016 254));
+      --border: light-dark(oklch(0.80 0.024 80), oklch(0.32 0.026 252));
+      --text: light-dark(oklch(0.20 0.02 255), oklch(0.94 0.008 82));
+      --muted: light-dark(oklch(0.42 0.022 255), oklch(0.75 0.016 82));
+      --accent: light-dark(oklch(0.54 0.145 36), oklch(0.71 0.14 42));
+      --link: light-dark(oklch(0.41 0.13 252), oklch(0.74 0.115 225));
+      --verdigris: light-dark(oklch(0.44 0.075 182), oklch(0.72 0.085 182));
+      --accent-wash: color-mix(in oklch, var(--accent) 11%, var(--surface));
+      --link-wash: color-mix(in oklch, var(--link) 12%, var(--surface));
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --text-body: clamp(1.0625rem, 1rem + 0.18vw, 1.125rem);
+      --text-h1: clamp(2rem, 1.45rem + 2.2vw, 2.9rem);
+      --text-h2: clamp(1.35rem, 1.15rem + 0.8vw, 1.65rem);
+      --space-section: clamp(1.75rem, 1.25rem + 1.8vw, 2.5rem);
+      --radius: 0.25rem;
+      scrollbar-gutter: stable;
+      text-wrap: pretty;
+      overflow-wrap: break-word;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
     }
 
-    *, *::before, *::after { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      min-width: 0;
+    }
 
     body {
       margin: 0;
+      min-block-size: 100svh;
       font-family: var(--sans);
-      background: var(--bg);
+      font-size: var(--text-body);
+      background-color: var(--bg);
       color: var(--text);
       line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3 {
+      text-wrap: balance;
+    }
+
+    img {
+      display: block;
+      max-inline-size: 100%;
+      block-size: auto;
+    }
+
+    a, button {
+      touch-action: manipulation;
+    }
+
+    :focus-visible {
+      outline: max(2px, 0.08em) solid currentColor;
+      outline-offset: 0.25em;
     }
 
     .skip-link {
       position: absolute;
       inset-inline-start: 1rem;
       inset-block-start: -4rem;
-      background: var(--accent);
-      color: #fff;
-      padding: 0.5rem 0.9rem;
-      border-radius: 0.4rem;
+      background-color: var(--accent);
+      color: oklch(0.99 0 none);
+      padding-block: 0.55rem;
+      padding-inline: 1rem;
+      border-radius: var(--radius);
       font-weight: 600;
       text-decoration: none;
       z-index: 100;
     }
-    .skip-link:focus { inset-block-start: 1rem; }
+
+    .skip-link:focus {
+      inset-block-start: 1rem;
+    }
 
     .page-shell {
-      max-width: 72rem;
+      max-inline-size: 74rem;
       margin-inline: auto;
       padding-inline: clamp(1rem, 3vw, 2rem);
-      padding-block: clamp(1.25rem, 3vw, 2.5rem) 4rem;
+      padding-block-start: clamp(1.25rem, 2.5vw, 2.25rem);
+      padding-block-end: 4rem;
     }
 
     .hero-header {
-      background: var(--surface);
+      background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 1rem;
-      padding: clamp(1.25rem, 3vw, 2.25rem);
+      border-radius: var(--radius);
+      padding-block: clamp(1.25rem, 2.8vw, 2rem);
+      padding-inline: clamp(1.25rem, 2.8vw, 2rem);
       margin-block-end: 1.25rem;
-    }
-
-    .hero-topline {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+      gap: clamp(1.25rem, 3vw, 2rem);
       align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      margin-block-end: 0.9rem;
     }
 
-    .hero-kicker {
-      font-family: var(--mono);
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--accent);
-      background: var(--accent-soft);
-      padding: 0.25rem 0.65rem;
-      border-radius: 999px;
-      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    .hero-copy {
+      display: grid;
+      gap: 0.9rem;
+      align-content: start;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-emblem {
+      flex: none;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: var(--text-h1);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .answer-nugget {
+      margin: 0;
+      max-inline-size: 62ch;
+      color: var(--text);
     }
 
     .hero-actions {
@@ -466,67 +539,74 @@ ${jsonLd}
     }
 
     .action-btn {
-      font-size: 0.875rem;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.5rem;
+      font-size: 0.92rem;
       font-weight: 600;
       color: var(--text);
-      background: var(--surface-alt);
+      background-color: var(--surface-recessed);
       border: 1px solid var(--border);
-      border-radius: 0.5rem;
-      padding: 0.35rem 0.75rem;
+      border-radius: var(--radius);
+      padding-block: 0.4rem;
+      padding-inline: 0.85rem;
       text-decoration: none;
     }
-    .action-btn:hover { border-color: var(--link); color: var(--link); }
 
-    h1 {
-      margin: 0 0 0.75rem;
-      font-size: clamp(1.9rem, 4vw, 2.9rem);
-      line-height: 1.15;
-      letter-spacing: -0.02em;
+    .hero-artwork {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: clip;
+      background-color: var(--surface-recessed);
     }
 
-    .answer-nugget {
-      margin: 0 0 1rem;
-      font-size: clamp(1rem, 1.4vw, 1.12rem);
-      max-width: 68ch;
-      color: var(--text);
+    .hero-artwork img {
+      inline-size: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
     }
 
     .fact-strip {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-block-start: 0.75rem;
+      gap: 0.45rem;
     }
 
-    .fact-chip {
+    .fact-plate {
       font-family: var(--mono);
-      font-size: 0.8rem;
-      background: var(--surface-alt);
+      font-size: 0.82rem;
+      background-color: var(--surface-recessed);
       border: 1px solid var(--border);
-      border-radius: 0.45rem;
-      padding: 0.25rem 0.55rem;
+      border-radius: var(--radius);
+      padding-block: 0.25rem;
+      padding-inline: 0.6rem;
       color: var(--muted);
     }
 
     .disambiguation-aside {
-      background: var(--accent-soft);
-      border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
-      border-radius: 0.75rem;
-      padding: 0.9rem 1.1rem;
+      background-color: var(--accent-wash);
+      border: 1px solid color-mix(in oklch, var(--accent) 42%, var(--border));
+      border-radius: var(--radius);
+      padding-block: 0.85rem;
+      padding-inline: 1.1rem;
       margin-block-end: 1.25rem;
-      font-size: 0.93rem;
+      font-size: 0.95rem;
     }
-    .disambiguation-aside p { margin: 0; }
+
+    .disambiguation-aside p {
+      margin: 0;
+    }
 
     .controls-bar {
       position: sticky;
       inset-block-start: 0.5rem;
       z-index: 20;
-      background: color-mix(in srgb, var(--surface) 92%, transparent);
-      backdrop-filter: blur(8px);
+      background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 0.85rem;
-      padding: 0.85rem;
+      border-radius: var(--radius);
+      padding-block: 0.85rem;
+      padding-inline: 0.95rem;
       margin-block-end: 1.5rem;
       display: grid;
       gap: 0.75rem;
@@ -539,75 +619,66 @@ ${jsonLd}
       gap: 0.65rem;
     }
 
+    .search-label {
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
     .search-input {
       flex: 1 1 16rem;
       font: inherit;
-      padding: 0.55rem 0.85rem;
-      border-radius: 0.5rem;
+      font-size: max(16px, 0.95rem);
+      min-block-size: 2.5rem;
+      padding-block: 0.45rem;
+      padding-inline: 0.8rem;
+      border-radius: var(--radius);
       border: 1px solid var(--border);
-      background: var(--bg);
+      background-color: var(--bg);
       color: var(--text);
     }
-    .search-input:focus { outline: 2px solid var(--link); outline-offset: 1px; }
 
     .search-status {
       font-family: var(--mono);
-      font-size: 0.82rem;
+      font-size: 0.85rem;
       color: var(--muted);
     }
 
     .category-nav {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.45rem;
+      gap: 0.4rem;
     }
 
-    .nav-pill {
+    .nav-tab {
       display: inline-flex;
       align-items: center;
-      gap: 0.35rem;
-      font-size: 0.84rem;
+      min-block-size: 2.5rem;
+      font-size: 0.88rem;
       font-weight: 500;
       text-decoration: none;
       color: var(--text);
-      background: var(--surface-alt);
+      background-color: var(--surface-recessed);
       border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 0.25rem 0.7rem;
-    }
-    .nav-pill:hover { border-color: var(--link); color: var(--link); }
-
-    .nav-count {
-      font-family: var(--mono);
-      font-size: 0.74rem;
-      color: var(--muted);
+      border-radius: var(--radius);
+      padding-block: 0.3rem;
+      padding-inline: 0.7rem;
     }
 
     .category-section, .reference-section {
-      margin-block-end: 2rem;
-      scroll-margin-top: 7rem;
+      margin-block-end: var(--space-section);
+      scroll-margin-block-start: 7.5rem;
     }
 
     .section-header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.75rem;
-      border-bottom: 1px solid var(--border);
-      padding-block-end: 0.45rem;
+      border-block-end: 1px solid var(--border);
+      padding-block-end: 0.5rem;
       margin-block-end: 1rem;
     }
 
     h2 {
       margin: 0;
-      font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+      font-size: var(--text-h2);
       letter-spacing: -0.01em;
-    }
-
-    .section-badge {
-      font-family: var(--mono);
-      font-size: 0.8rem;
-      color: var(--muted);
     }
 
     .resource-grid {
@@ -615,29 +686,32 @@ ${jsonLd}
       margin: 0;
       padding: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.5rem), 1fr));
       gap: 0.85rem;
     }
 
-    .resource-item[hidden] { display: none; }
+    .resource-item[hidden] {
+      display: none;
+    }
 
     .resource-card {
-      height: 100%;
-      background: var(--surface);
+      position: relative;
+      block-size: 100%;
+      background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 0.75rem;
-      padding: 0.95rem 1.05rem;
+      border-radius: var(--radius);
+      padding-block: 0.95rem;
+      padding-inline: 1.05rem;
       display: flex;
       flex-direction: column;
-      gap: 0.4rem;
+      gap: 0.45rem;
     }
-    .resource-card:hover { border-color: var(--link); }
 
     .resource-top {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      gap: 0.5rem;
+      gap: 0.65rem;
     }
 
     .resource-link {
@@ -645,27 +719,42 @@ ${jsonLd}
       color: var(--link);
       text-decoration: none;
     }
-    .resource-link:hover { text-decoration: underline; }
+
+    .resource-link::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    .resource-link:focus-visible {
+      outline: 2px solid transparent;
+    }
+
+    .resource-card:has(.resource-link:focus-visible) {
+      outline: max(2px, 0.08em) solid var(--link);
+      outline-offset: 2px;
+    }
 
     .resource-domain {
       font-family: var(--mono);
-      font-size: 0.73rem;
-      color: var(--muted);
+      font-size: 0.78rem;
+      color: var(--verdigris);
       white-space: nowrap;
     }
 
     .resource-desc {
       margin: 0;
-      font-size: 0.92rem;
+      font-size: 0.94rem;
       color: var(--muted);
     }
 
     code {
       font-family: var(--mono);
       font-size: 0.86em;
-      background: var(--surface-alt);
-      padding: 0.1rem 0.3rem;
-      border-radius: 0.25rem;
+      background-color: var(--surface-recessed);
+      padding-block: 0.1rem;
+      padding-inline: 0.3rem;
+      border-radius: var(--radius);
     }
 
     .code-grid {
@@ -675,49 +764,55 @@ ${jsonLd}
     }
 
     .code-panel {
-      background: var(--surface);
+      background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 0.75rem;
-      padding: 1rem;
-      overflow-x: auto;
+      border-radius: var(--radius);
+      padding-block: 1rem;
+      padding-inline: 1.05rem;
+      overflow-inline: auto;
     }
 
     .code-panel h3 {
-      margin: 0 0 0.6rem;
+      margin-block: 0 0.65rem;
       font-size: 1rem;
     }
 
     pre {
       margin: 0;
       font-family: var(--mono);
-      font-size: 0.84rem;
+      font-size: 0.86rem;
       line-height: 1.5;
-      overflow-x: auto;
+      overflow-inline: auto;
     }
 
     .table-wrap {
-      overflow-x: auto;
-      background: var(--surface);
+      overflow-inline: auto;
+      background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 0.75rem;
+      border-radius: var(--radius);
     }
 
     table {
-      width: 100%;
+      inline-size: 100%;
       border-collapse: collapse;
-      font-size: 0.9rem;
+      font-size: 0.93rem;
     }
 
     th, td {
-      padding: 0.7rem 0.85rem;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
+      padding-block: 0.75rem;
+      padding-inline: 0.9rem;
+      text-align: start;
+      border-block-end: 1px solid var(--border);
     }
+
     th {
-      background: var(--surface-alt);
+      background-color: var(--surface-recessed);
       font-weight: 650;
     }
-    tr:last-child td { border-bottom: 0; }
+
+    tr:last-child td {
+      border-block-end: 0;
+    }
 
     .faq-grid {
       display: grid;
@@ -726,48 +821,80 @@ ${jsonLd}
     }
 
     .faq-card {
-      position: relative;
-      background: var(--surface);
+      background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 0.75rem;
-      padding: 1rem 1.1rem;
+      border-radius: var(--radius);
+      padding-block: 1rem;
+      padding-inline: 1.1rem;
     }
 
     .faq-question {
-      margin: 0 0 0.45rem;
-      font-size: 1rem;
-      padding-inline-end: 2rem;
+      margin-block: 0 0.45rem;
+      font-size: 1.02rem;
     }
 
     .faq-answer {
       margin: 0;
-      font-size: 0.92rem;
+      font-size: 0.94rem;
       color: var(--muted);
     }
 
-    .faq-index {
-      position: absolute;
-      inset-inline-end: 0.9rem;
-      inset-block-start: 0.9rem;
-      font-family: var(--mono);
-      font-size: 0.78rem;
-      color: var(--accent);
-    }
-
     .site-footer {
-      border-top: 1px solid var(--border);
+      border-block-start: 1px solid var(--border);
       padding-block-start: 1.25rem;
       margin-block-start: 2rem;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 0.75rem;
-      font-size: 0.88rem;
+      align-items: center;
+      gap: 0.75rem 1.5rem;
+      font-size: 0.9rem;
       color: var(--muted);
     }
 
-    .site-footer a { color: var(--link); text-decoration: none; }
-    .site-footer a:hover { text-decoration: underline; }
+    .footer-meta, .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1.1rem;
+    }
+
+    .site-footer a {
+      color: var(--link);
+      text-decoration: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .action-btn:hover,
+      .nav-tab:hover {
+        border-color: var(--link);
+        background-color: var(--link-wash);
+        color: var(--link);
+      }
+
+      .resource-card:hover {
+        border-color: var(--link);
+        background-color: var(--link-wash);
+      }
+
+      .site-footer a:hover {
+        color: var(--accent);
+      }
+    }
+
+    .action-btn:active,
+    .nav-tab:active,
+    .resource-card:active {
+      transform: scale(0.985);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .action-btn,
+      .nav-tab,
+      .resource-card {
+        transition: transform 140ms ease-out, border-color 140ms ease-out, background-color 140ms ease-out;
+      }
+    }
   </style>
 </head>
 <body>
@@ -775,45 +902,50 @@ ${jsonLd}
 
   <div class="page-shell page-shell-root">
     <header class="hero-header">
-      <div class="hero-topline hero-topline-bar">
-        <span class="hero-kicker hero-kicker-label">Awesome List • Formal Verification</span>
+      <div class="hero-copy hero-copy-main">
+        <div class="brand-lockup brand-lockup-header">
+          <img class="brand-emblem" src="icon-192.png" width="44" height="44" alt="Awesome Rattle Cartesian proof cube emblem">
+          <h1>Awesome Rattle</h1>
+        </div>
+        <p class="answer-nugget">
+          Curated hub for <strong>Anthropic's Rattle programming language</strong> (<code>anthropics/rattle</code>, released December 17, 2026 under Apache-2.0) — a Rust-like, dependently-typed systems language targeting <code>x86-64-v3</code> Linux across three pillars: <code>rattle/</code> (self-hosted O3 compiler, MIR logic, stdlib), <code>antt/</code> (Cartesian cubical proof assistant checking 230,940 Mathlib theorems and a 1.4 GB GRH proof), and <code>x86-model/</code> (formal CPU and Linux semantics).
+        </p>
+
         <div class="hero-actions hero-actions-group">
           <a class="action-btn" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
           <a class="action-btn" href="${UPSTREAM_URL}" target="_blank" rel="noopener noreferrer">anthropics/rattle</a>
           <a class="action-btn" href="${SITE_URL}llms.txt">llms.txt</a>
           <a class="action-btn" href="${REPO_URL}/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contribute</a>
         </div>
+
+        <div class="fact-strip fact-strip-summary">
+          <span class="fact-plate fact-plate-kernel">AnTT cubical kernel</span>
+          <span class="fact-plate fact-plate-target">x86-64-v3 Linux</span>
+          <span class="fact-plate fact-plate-license">Apache-2.0 upstream</span>
+          <span class="fact-plate fact-plate-status">Unaudited research preview</span>
+        </div>
       </div>
 
-      <h1>Awesome Rattle</h1>
-      <p class="answer-nugget">
-        Curated hub for <strong>Anthropic's Rattle programming language</strong> (<code>anthropics/rattle</code>, released December 17, 2026 under Apache-2.0) — a Rust-like, dependently-typed systems language targeting <code>x86-64-v3</code> Linux across three pillars: <code>rattle/</code> (self-hosted O3 compiler, MIR logic, stdlib), <code>antt/</code> (Cartesian cubical proof assistant checking 230,940 Mathlib theorems and a 1.4 GB GRH proof), and <code>x86-model/</code> (formal CPU and Linux semantics).
-      </p>
-
-      <div class="fact-strip fact-strip-summary">
-        <span class="fact-chip fact-chip-links">${totalResources} verified links</span>
-        <span class="fact-chip fact-chip-release">Released Dec 17, 2026</span>
-        <span class="fact-chip fact-chip-license">Apache-2.0 Upstream</span>
-        <span class="fact-chip fact-chip-target">Target: x86-64-v3 Linux</span>
-        <span class="fact-chip fact-chip-status">Research Preview (Unaudited)</span>
-      </div>
+      <figure class="hero-artwork">
+        <img src="hero-banner.jpg" width="1600" height="900" fetchpriority="high" decoding="async" alt="Architectural gouache illustration of a brass automaton ant seating an interlocking terracotta and verdigris Cartesian proof cube onto machined plinth strata">
+      </figure>
     </header>
 
     <aside class="disambiguation-aside" aria-label="Entity disambiguation and status">
-      <p><strong>Disambiguation &amp; Status:</strong> ${escapeHtml(parsed.note)}</p>
+      <p><strong>Disambiguation and Status:</strong> ${escapeHtml(parsed.note)}</p>
     </aside>
 
     <div class="controls-bar controls-bar-sticky">
       <div class="search-row search-row-filter">
         <label for="resource-filter" class="search-label">Filter resources</label>
-        <input id="resource-filter" class="search-input" type="search" placeholder="Search Rattle docs, AnTT, zlib, Verus, parser bugs... (press /)" autocomplete="off">
-        <span id="filter-status" class="search-status search-status-counter" aria-live="polite">Showing ${totalResources} of ${totalResources} resources</span>
+        <input id="resource-filter" class="search-input" type="search" placeholder="Filter Rattle docs, AnTT, x86-model, zlib, Verus, papers…" autocomplete="off">
+        <span id="filter-status" class="search-status search-status-counter" aria-live="polite"></span>
       </div>
       <nav class="category-nav" aria-label="Resource categories">
           ${navLinksHtml}
-          <a class="nav-pill" href="#canonical-example">Code Example</a>
-          <a class="nav-pill" href="#comparison-matrix">Comparisons</a>
-          <a class="nav-pill" href="#faq">FAQ</a>
+          <a class="nav-tab" href="#canonical-example">Code Example</a>
+          <a class="nav-tab" href="#comparison-matrix">Comparisons</a>
+          <a class="nav-tab" href="#faq">FAQ</a>
       </nav>
     </div>
 
@@ -822,8 +954,7 @@ ${sectionsHtml}
 
       <section class="reference-section reference-section-example" id="canonical-example" aria-labelledby="heading-canonical-example">
         <div class="section-header section-header-example">
-          <h2 id="heading-canonical-example">Canonical Rattle Contract Example &amp; Crate Layout</h2>
-          <span class="section-badge section-badge-example">Zero-bounds-check indexing</span>
+          <h2 id="heading-canonical-example">Canonical Rattle Contract Example and Crate Layout</h2>
         </div>
         <div class="code-grid code-grid-showcase">
           <div class="code-panel code-panel-vec">
@@ -841,7 +972,7 @@ ensures {
 }</code></pre>
           </div>
           <div class="code-panel code-panel-crate">
-            <h3>Verified Rattle Crate Layout &amp; AnTT CLI</h3>
+            <h3>Verified Rattle Crate Layout and AnTT CLI</h3>
             <pre><code>my_crate/
 ├── BUILD.bazel     # rattle_library / rattle_binary
 ├── src/            # .rt implementation files
@@ -859,8 +990,7 @@ antt type src/Foo.antt NAME</code></pre>
 
       <section class="reference-section reference-section-comparison" id="comparison-matrix" aria-labelledby="heading-comparison-matrix">
         <div class="section-header section-header-comparison">
-          <h2 id="heading-comparison-matrix">Rattle vs. Rust, Verus, Lean 4, and CompCert</h2>
-          <span class="section-badge section-badge-comparison">Verification scope</span>
+          <h2 id="heading-comparison-matrix">Rattle vs Rust, Verus, Lean 4, and CompCert</h2>
         </div>
         <div class="table-wrap table-wrap-matrix">
           <table>
@@ -876,25 +1006,25 @@ antt type src/Foo.antt NAME</code></pre>
               <tr>
                 <td><strong>Anthropic Rattle</strong></td>
                 <td>AnTT (Cartesian cubical type theory)</td>
-                <td>MIR contracts down to x86-64 ELF bytes (trusted frontend &amp; x86/Linux model)</td>
+                <td>MIR contracts down to x86-64 ELF bytes (trusted frontend and x86/Linux model)</td>
                 <td>Unmaintained research preview (x86-64-v3 Linux)</td>
               </tr>
               <tr>
                 <td><strong>Rust</strong></td>
                 <td>Borrow checker (memory safety only)</td>
-                <td>Type &amp; alias safety in safe subset (no functional-correctness proofs)</td>
+                <td>Type and alias safety in safe subset (no functional-correctness proofs)</td>
                 <td>Production standard</td>
               </tr>
               <tr>
                 <td><strong>Verus</strong></td>
                 <td>Automated SMT (Z3)</td>
                 <td>Rust source proofs (trusts <code>rustc</code> and LLVM backend)</td>
-                <td>Active research &amp; production-adjacent systems</td>
+                <td>Active research and production-adjacent systems</td>
               </tr>
               <tr>
                 <td><strong>Lean 4</strong></td>
                 <td>Dependent type theory (CIC)</td>
-                <td>Mathematical &amp; functional proofs; hosts Rattle's <code>x86-model</code> and <code>antt-core</code> proofs</td>
+                <td>Mathematical and functional proofs; hosts Rattle's <code>x86-model</code> and <code>antt-core</code> proofs</td>
                 <td>Mature proof assistant</td>
               </tr>
               <tr>
@@ -911,7 +1041,6 @@ antt type src/Foo.antt NAME</code></pre>
       <section class="reference-section reference-section-faq" id="faq" aria-labelledby="heading-faq">
         <div class="section-header section-header-faq">
           <h2 id="heading-faq">Frequently Asked Questions</h2>
-          <span class="section-badge section-badge-faq">${faqs.length} answers</span>
         </div>
         <div class="faq-grid faq-grid-list">
 ${faqHtml}
@@ -921,12 +1050,13 @@ ${faqHtml}
 
     <footer class="site-footer">
       <div class="footer-meta footer-meta-left">
-        Dedicated to the public domain under <a href="${REPO_URL}/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">CC0-1.0</a> • Last updated <time datetime="${lastMod}">${lastMod}</time>
+        <span class="footer-license footer-license-label">Public domain under <a href="${REPO_URL}/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">CC0-1.0</a></span>
+        <span class="footer-updated footer-updated-date">Updated <time datetime="${lastMod}">${lastMod}</time></span>
       </div>
       <div class="footer-links footer-links-right">
-        <a href="${REPO_URL}/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a> •
-        <a href="${REPO_URL}/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noopener noreferrer">Code of Conduct</a> •
-        <a href="${SITE_URL}llms-full.txt">llms-full.txt</a> •
+        <a href="${REPO_URL}/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a>
+        <a href="${REPO_URL}/blob/main/CODE_OF_CONDUCT.md" target="_blank" rel="noopener noreferrer">Code of Conduct</a>
+        <a href="${SITE_URL}llms-full.txt">llms-full.txt</a>
         <a href="${SITE_URL}sitemap.xml">sitemap.xml</a>
       </div>
     </footer>
@@ -952,21 +1082,45 @@ ${faqHtml}
           const hasVisible = section.querySelector('.resource-item:not([hidden])') !== null;
           section.hidden = !hasVisible;
         }
-        status.textContent = 'Showing ' + visible + ' of ' + items.length + ' resources';
+        if (!query) {
+          status.textContent = '';
+        } else if (visible === 0) {
+          status.textContent = 'No matching resources';
+        } else {
+          status.textContent = visible + ' matching';
+        }
       };
 
       input.addEventListener('input', applyFilter);
-      window.addEventListener('keydown', (event) => {
-        if (event.key === '/' && document.activeElement !== input) {
-          event.preventDefault();
-          input.focus();
-        }
-      });
     })();
   </script>
 </body>
 </html>
 `;
+}
+
+/**
+ * Generates Web App Manifest pointing browsers and crawlers to the site icons.
+ * @returns {string}
+ */
+function buildWebManifest() {
+  return JSON.stringify(
+    {
+      name: 'Awesome Rattle',
+      short_name: 'Awesome Rattle',
+      description: PAGE_DESCRIPTION,
+      start_url: SITE_URL,
+      display: 'standalone',
+      background_color: '#f3ebd8',
+      theme_color: '#1b273a',
+      icons: [
+        { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'favicon-48.png', sizes: '48x48', type: 'image/png' },
+      ],
+    },
+    null,
+    2
+  );
 }
 
 /**
@@ -1099,12 +1253,12 @@ Sitemap: ${SITE_URL}sitemap.xml
 }
 
 /**
- * Renders the SVG social preview banner to a 1200x630 PNG using rsvg-convert.
+ * Copies pre-rendered hero art, Open Graph social preview, and favicon assets into dist/.
  */
-function renderOgBanner() {
-  execFileSync('rsvg-convert', [BANNER_SVG_PATH, '-o', OG_PNG_PATH, '-w', '1200', '-h', '630'], {
-    stdio: 'inherit',
-  });
+function copyStaticAssets() {
+  for (const [srcName, destName] of STATIC_ASSETS) {
+    copyFileSync(resolve(ASSETS_DIR, srcName), resolve(DIST_DIR, destName));
+  }
 }
 
 function main() {
@@ -1114,11 +1268,12 @@ function main() {
   const lastMod = getLastModifiedDate();
 
   writeFileSync(resolve(DIST_DIR, 'index.html'), buildHtml(parsed, lastMod), 'utf8');
+  writeFileSync(resolve(DIST_DIR, 'site.webmanifest'), buildWebManifest(), 'utf8');
   writeFileSync(resolve(DIST_DIR, 'sitemap.xml'), buildSitemapXml(lastMod), 'utf8');
   writeFileSync(resolve(DIST_DIR, 'robots.txt'), buildRobotsTxt(), 'utf8');
   writeFileSync(resolve(DIST_DIR, 'llms.txt'), buildLlmsTxt(parsed), 'utf8');
   writeFileSync(resolve(DIST_DIR, 'llms-full.txt'), buildLlmsFullTxt(parsed, lastMod), 'utf8');
-  renderOgBanner();
+  copyStaticAssets();
 
   const totalItems = parsed.sections.reduce((acc, section) => acc + section.items.length, 0);
   console.log(`Built GitHub Pages dist/ (${parsed.sections.length} categories, ${totalItems} resources, lastmod ${lastMod}).`);
