@@ -6,4 +6,5 @@ exclude = [
   '^https?://(www\.)?linkedin\.com',
   '^https?://(www\.)?(twitter|x)\.com',
   '^https?://awesome\.re',
+  '^https?://example\.com',
 ]

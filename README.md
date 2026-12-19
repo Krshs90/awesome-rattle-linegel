@@ -5,7 +5,7 @@
 
 > A curated list of resources, examples, tools, and research for Anthropic's Rattle programming language, the AnTT cubical proof assistant, and end-to-end formal verification down to x86-64 Linux machine code.
 
-*Note: Anthropic's Rattle (released December 17, 2026 under Apache-2.0) is an unmaintained, unaudited research preview and is not intended for production use. Unrelated to Trail of Bits' EVM static analyzer, the `comprna/RATTLE` bioinformatics tool, or CRAN's R data-mining GUI.*
+*Note: Anthropic's Rattle (released December 17, 2026 under Apache-2.0) is an unmaintained, unaudited research preview and is not intended for production use. Unrelated to Trail of Bits' `crytic/rattle` EVM static analyzer, the `comprna/RATTLE` bioinformatics tool, or CRAN's `rattle` R data-mining GUI.*
 
 ## Contents
 

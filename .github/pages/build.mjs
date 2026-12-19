@@ -932,7 +932,7 @@ ${jsonLd}
     </header>
 
     <aside class="disambiguation-aside" aria-label="Entity disambiguation and status">
-      <p><strong>Disambiguation and Status:</strong> ${escapeHtml(parsed.note)}</p>
+      <p><strong>Disambiguation and Status:</strong> ${renderInlineCode(parsed.note.replace(/^Note:\s*/i, ''))}</p>
     </aside>
 
     <div class="controls-bar controls-bar-sticky">
@@ -1062,7 +1062,7 @@ ${faqHtml}
     </footer>
   </div>
 
-  <script defer>
+  <script>
     (() => {
       const input = document.getElementById('resource-filter');
       const status = document.getElementById('filter-status');
@@ -1136,7 +1136,7 @@ function buildLlmsTxt(parsed) {
     '',
     `Base URL: ${SITE_URL}`,
     '',
-    `Anthropic's Rattle (${UPSTREAM_URL}, released December 17, 2026 under Apache-2.0) is unrelated to Trail of Bits' crytic/rattle EVM analyzer or CRAN's R data-mining GUI. It targets x86-64-v3 Linux across three pillars: rattle/ (self-hosted O3 compiler, MIR logic, stdlib), antt/ (Cartesian cubical proof assistant demonstrated on 230,940 Mathlib theorems and a 1.4 GB GRH proof), and x86-model/ (formal x86-64 and Linux semantics in Lean 4 and AnTT). It is an unmaintained, unaudited research preview not intended for production use.`,
+    `Anthropic's Rattle (${UPSTREAM_URL}, released December 17, 2026 under Apache-2.0) is unrelated to Trail of Bits' crytic/rattle EVM analyzer, the comprna/RATTLE bioinformatics tool, or CRAN's rattle R data-mining GUI. It targets x86-64-v3 Linux across three pillars: rattle/ (self-hosted O3 compiler, MIR logic, stdlib), antt/ (Cartesian cubical proof assistant demonstrated on 230,940 Mathlib theorems and a 1.4 GB GRH proof), and x86-model/ (formal x86-64 and Linux semantics in Lean 4 and AnTT). It is an unmaintained, unaudited research preview not intended for production use.`,
     '',
     '## Hub and Mirrors',
     `- [Awesome Rattle Web Hub](${SITE_URL}): Searchable HTML catalog with entity disambiguation, Vec::at contract example, Rattle vs. Rust/Verus/Lean/CompCert comparison table, and FAQ.`,
