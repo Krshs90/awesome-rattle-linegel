@@ -54,6 +54,7 @@
 - [CLAUDE.md](https://github.com/anthropics/rattle/blob/main/CLAUDE.md) - Lightweight repository bridge pointing Claude Code sessions to the shared agent instructions.
 - [Editor Syntax Grammars](https://github.com/anthropics/rattle/tree/main/antt/editors) - Official highlighting and editor integration files accompanying the built-in `antt-lsp` language server.
 - [Nix Builds and Bounded Bootstrap Patch](https://github.com/anthropics/rattle/pull/116) - Community pull request adding reproducible Nix expressions and bounded parallelism for compiler bootstrapping.
+- [rattle-guard](https://github.com/Krshs90/rattle-guard) - Zero-dependency Rust CLI, MCP server, Claude Code plugin, and VS Code extension that flags weak Rattle contracts and unproved builds and prints wrong answers a contract would accept without replacing AnTT.
 
 ## Articles and Discussions
 
